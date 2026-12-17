@@ -81,15 +81,40 @@ def parse_date(val):
 
 
 def read_csv_flexible(file_storage):
-    """Read CSV or TSV, auto-detecting the separator."""
-    raw = file_storage.read()
-    first_line = raw.split(b'\n')[0].decode('utf-8', errors='ignore')
-    sep = '\t' if first_line.count('\t') >= first_line.count(',') else ','
-    try:
-        df = pd.read_csv(io.BytesIO(raw), sep=sep, dtype=str, keep_default_na=False)
-    except Exception:
-        df = pd.read_csv(io.BytesIO(raw), sep=',', dtype=str, keep_default_na=False)
-    df.columns = [c.strip().lower().replace(' ', '_') for c in df.columns]
+    """Read CSV, TSV, XLS and XLSX files."""
+    filename = file_storage.filename.lower()
+    ext = filename.rsplit('.', 1)[-1]
+
+    if ext in ('xls', 'xlsx'):
+        df = pd.read_excel(file_storage, dtype=str)
+    else:
+        raw = file_storage.read()
+
+        first_line = raw.split(b'\n')[0].decode('utf-8-sig', errors='ignore')
+        sep = '\t' if first_line.count('\t') >= first_line.count(',') else ','
+
+        try:
+            df = pd.read_csv(
+                io.BytesIO(raw),
+                sep=sep,
+                dtype=str,
+                keep_default_na=False,
+                encoding='utf-8-sig'
+            )
+        except UnicodeDecodeError:
+            df = pd.read_csv(
+                io.BytesIO(raw),
+                sep=sep,
+                dtype=str,
+                keep_default_na=False,
+                encoding='latin1'
+            )
+
+    df.columns = [
+        str(c).strip().lower().replace(' ', '_')
+        for c in df.columns
+    ]
+
     return df
 
 
@@ -132,8 +157,12 @@ def upload():
         return redirect(url_for('csv_import.index'))
 
     ext = file.filename.rsplit('.', 1)[-1].lower()
-    if ext not in ('csv', 'tsv', 'txt'):
-        flash('Only .csv / .tsv files are allowed.', 'danger')
+    
+    if ext not in ('csv', 'tsv', 'txt', 'xls', 'xlsx'):
+        flash(
+            'Only CSV, TSV, TXT, XLS and XLSX files are allowed.',
+            'danger'
+        )
         return redirect(url_for('csv_import.index'))
 
     try:
