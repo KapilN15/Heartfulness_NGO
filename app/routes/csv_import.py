@@ -16,10 +16,8 @@ REQUIRED_COLUMNS = ['full_name', 'gender', 'age', 'religion', 'mobile_number', '
 
 
 def get_preview_dir():
-    """Return path to temporary preview storage directory."""
-    import os
-    from flask import current_app
-    d = os.path.join(current_app.instance_path, 'uploads', 'preview_tmp')
+    """Return writable temporary preview storage directory."""
+    d = os.path.join('/tmp', 'uploads', 'preview_tmp')
     os.makedirs(d, exist_ok=True)
     return d
 
